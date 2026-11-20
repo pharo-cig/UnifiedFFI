@@ -76,7 +76,10 @@ TFPool >> isOverflown [
 
 { #category : 'accessing' }
 TFPool >> outstandingCount [
-	^ elements ifNil: [ 0 ] ifNotNil: [ (pointer - 1) max: 0 ]
+	
+	^ elements 
+		ifNotNil: [ (pointer - 1) max: 0 ]
+		ifNil: [ 0 ]
 ]
 
 { #category : 'private' }
