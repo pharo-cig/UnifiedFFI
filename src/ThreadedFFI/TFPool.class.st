@@ -74,6 +74,11 @@ TFPool >> isOverflown [
 	^ pointer > elements size
 ]
 
+{ #category : 'accessing' }
+TFPool >> outstandingCount [
+	^ elements ifNil: [ 0 ] ifNotNil: [ (pointer - 1) max: 0 ]
+]
+
 { #category : 'private' }
 TFPool >> populate: anArray [
 
@@ -102,15 +107,12 @@ TFPool >> release [
 
 { #category : 'accessing' }
 TFPool >> returnOne: anObject [
-
 	mutex critical: [
 		| index |
 		index := pointer - 1.
 		index > 0 ifFalse: [
-			"This can happen if a new session starts in middle of a call."
-			'Returning an object but pool is full' crTrace.
-			releaseBlock value:anObject.
-			^ self  ].
+			'Returning an object but pool is full (dropping it)' crTrace.
+			^ self ].
 		elements at: index put: anObject.
 		pointer := index ]
 ]

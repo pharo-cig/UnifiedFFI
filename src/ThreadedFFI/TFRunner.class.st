@@ -224,6 +224,11 @@ TFRunner >> isInGILWorkerContext [
 	^ false
 ]
 
+{ #category : 'executing' }
+TFRunner >> isReadyForSave [
+	^ semaphorePool isNil or: [ semaphorePool outstandingCount = 0 ]
+]
+
 { #category : 'private' }
 TFRunner >> lookupCallback: anExternalAddress [
 
