@@ -48,6 +48,23 @@ TFGILMainThreadRunner >> primitiveCreateWorker [
 ]
 
 { #category : 'private' }
+TFGILMainThreadRunner >> returnCallback: aCallbackInvocation [
+	"Native entry order, not green-process completion order, determines return."
+
+	| isDirect |
+	aCallbackInvocation isNull ifTrue: [ ^ self ].
+	isDirect := aCallbackInvocation isDirectTransport.
+	self withCallbackStackLockDo: [
+		self callbackInvocationStack
+			remove: aCallbackInvocation
+			ifAbsent: [ ^ self cannotReturnCallbackFromOldSession: aCallbackInvocation ] ].
+	[ aCallbackInvocation returnExecution ]
+		whileFalse: [ self waitForCallbackReturnOrderingOn: aCallbackInvocation ].
+	isDirect ifTrue: [
+		self error: 'Direct GIL callback return unexpectedly resumed after primitiveCallbackReturn' ]
+]
+
+{ #category : 'private' }
 TFGILMainThreadRunner >> workerAddress [
 
 	^ (ExternalAddress loadSymbol: 'mainThreadGILWorker') pointerAt: 1

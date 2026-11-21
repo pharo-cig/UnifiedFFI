@@ -21,6 +21,21 @@ Class {
 	#tag : 'Worker'
 }
 
+{ #category : 'testing' }
+TFRunner class >> callbacksPaused [
+	^ (Smalltalk at: #TFRunnerCallbacksPaused ifAbsent: [ false ]) == true
+]
+
+{ #category : 'testing' }
+TFRunner class >> pauseCallbacks [
+	Smalltalk at: #TFRunnerCallbacksPaused put: true
+]
+
+{ #category : 'testing' }
+TFRunner class >> resumeCallbacks [
+	Smalltalk at: #TFRunnerCallbacksPaused put: false
+]
+
 { #category : 'private' }
 TFRunner >> applyThreadName [
 
@@ -161,7 +176,7 @@ TFRunner >> executeCallback: aCallbackInvocation [
 
 { #category : 'executing' }
 TFRunner >> executeDirectCallback: aCallbackInvocation [
-
+	[ self class callbacksPaused ] whileTrue: [ (Delay forMilliseconds: 10) wait ].
 	self withCallbackStackLockDo: [ callbackInvocationStack push: aCallbackInvocation ].
 	self handleExceptionDuring: [ aCallbackInvocation execute ]
 ]

@@ -32,14 +32,19 @@ TFCalloutAPI class >> isTracing [
 
 { #category : 'instance creation' }
 TFCalloutAPI class >> newCallbackBackendFor: aCallback [
+	"Callbacks are delivered by the GIL worker when available. Keep that
+	 runner for callback registration even if the GTK call that registers the
+	 callback is executing on the same thread."
 
 	^ (TFCallback
 		forCallback: aCallback
 		parameters: (aCallback functionSpec arguments collect: #tfExternalTypeWithArity) asArray
 		returnType: aCallback functionSpec returnType tfExternalTypeWithArity
-		runner: aCallback ffiLibrary runner forCallback)
-			runStrategy: aCallback ffiLibrary callbackRunningStrategy;
-			yourself
+		runner: (TFGILMainThreadRunner isAvailable
+			ifTrue: [ TFGILMainThreadRunner uniqueInstance ]
+			ifFalse: [ aCallback ffiLibrary runner forCallback ]))
+		runStrategy: aCallback ffiLibrary callbackRunningStrategy;
+		yourself
 ]
 
 { #category : 'tracing' }
