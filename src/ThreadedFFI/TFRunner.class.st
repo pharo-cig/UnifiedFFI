@@ -176,7 +176,9 @@ TFRunner >> executeCallback: aCallbackInvocation [
 
 { #category : 'executing' }
 TFRunner >> executeDirectCallback: aCallbackInvocation [
+
 	[ self class callbacksPaused ] whileTrue: [ (Delay forMilliseconds: 10) wait ].
+
 	self withCallbackStackLockDo: [ callbackInvocationStack push: aCallbackInvocation ].
 	self handleExceptionDuring: [ aCallbackInvocation execute ]
 ]

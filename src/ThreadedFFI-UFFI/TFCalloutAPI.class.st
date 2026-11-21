@@ -33,7 +33,7 @@ TFCalloutAPI class >> isTracing [
 { #category : 'instance creation' }
 TFCalloutAPI class >> newCallbackBackendFor: aCallback [
 	"Callbacks are delivered by the GIL worker when available. Keep that
-	 runner for callback registration even if the GTK call that registers the
+	 runner for callback registration even if the call that registers the
 	 callback is executing on the same thread."
 
 	^ (TFCallback
