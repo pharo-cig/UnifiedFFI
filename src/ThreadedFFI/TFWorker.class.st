@@ -140,6 +140,12 @@ TFWorker >> release [
 	super release
 ]
 
+{ #category : 'executing' }
+TFWorker >> releaseForImageStartup [
+	super releaseForImageStartup.
+	semaphorePoolHolder ifNotNil: [ semaphorePoolHolder at: 1 put: nil ]
+]
+
 { #category : 'external resource management' }
 TFWorker >> resourceData [
 

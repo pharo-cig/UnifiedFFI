@@ -323,6 +323,27 @@ TFRunner >> release [
 ]
 
 { #category : 'executing' }
+TFRunner >> releaseForImageStartup [
+	"Drop the image-side state left by the previous session. The native worker
+	 is gone after a restart, so do not call the subclass-specific native
+	 release path: only terminate the saved direct callback process, release
+	 the cached semaphores, and null the stale handle. The runner is
+	 reinitialized lazily on first use."
+
+	directCallbackProcess ifNotNil: [
+		[ directCallbackProcess terminate ] on: Error do: [ :e | "best effort" ].
+		directCallbackProcess := nil ].
+	semaphorePool ifNotNil: [
+		[ semaphorePool release ] on: Error do: [ :e | "best effort" ].
+		semaphorePool := nil ].
+	callbackRunner := nil.
+	callbackInvocationStack := nil.
+	callbackReturnSemaphore := nil.
+	stackProtect := nil.
+	handle beNull
+]
+
+{ #category : 'executing' }
 TFRunner >> resetSemaphorePool [
 	semaphorePool ifNotNil: [
 		[ semaphorePool release ] on: Error do: [ :e | "best effort" ].
