@@ -32,17 +32,17 @@ TFCalloutAPI class >> isTracing [
 
 { #category : 'instance creation' }
 TFCalloutAPI class >> newCallbackBackendFor: aCallback [
-	"Callbacks are delivered by the GIL worker when available. Keep that
-	 runner for callback registration even if the call that registers the
-	 callback is executing on the same thread."
+	"Callbacks belong to the runner configured by the library that registers
+	 them. A GIL main-thread runner is selected only by runners that need it,
+	 such as GtkSameThreadRunner. Reassigning every callback while the VM runs
+	 with --gil-worker breaks libraries whose callbacks re-enter their own
+	 worker, for example libgit2 building SSH credentials during a clone."
 
 	^ (TFCallback
 		forCallback: aCallback
 		parameters: (aCallback functionSpec arguments collect: #tfExternalTypeWithArity) asArray
 		returnType: aCallback functionSpec returnType tfExternalTypeWithArity
-		runner: (TFGILMainThreadRunner isAvailable
-			ifTrue: [ TFGILMainThreadRunner uniqueInstance ]
-			ifFalse: [ aCallback ffiLibrary runner forCallback ]))
+		runner: aCallback ffiLibrary runner forCallback)
 		runStrategy: aCallback ffiLibrary callbackRunningStrategy;
 		yourself
 ]

@@ -113,7 +113,9 @@ TFCallbackQueue >> forkCallbackProcess [
 
 	callbackProcess := [
 		[ true ] whileTrue: [
-			semaphore wait.
+			"Use a timer-based drain. The native callback signal can be lost while
+			 a direct GIL callback owns the interpreter, so do not depend on it."
+			(Delay forMilliseconds: 10) wait.
 			[self executeCallback: self nextPendingCallback]
 				on: Exception 
 				fork:  [:ex | ex pass ] ] ]
@@ -224,10 +226,18 @@ TFCallbackQueue >> shutDown [
 
 { #category : 'system startup' }
 TFCallbackQueue >> startUp [
+	"Start a new image session against a new VM. The saved callback process,
+	 semaphore and registry belong to the previous session: recreate them before
+	 registering the native callback queue. Reusing them can leave a callback
+	 queued in the VM while the image-side process waits on a stale wakeup."
 
-	[self initializeQueue.
-	self forkCallbackProcess]
-		onErrorDo: [ InformativeNotification signal:  'The current VM does not support TFFI Callbacks. It will use the old implementation' ]
+	self terminateProcess.
+	semaphore := Semaphore new.
+	callbacksByAddress := WeakValueDictionary new.
+	pendingQueue := OrderedCollection new.
+	[ self initializeQueue.
+	  self forkCallbackProcess ]
+		onErrorDo: [ InformativeNotification signal: 'The current VM does not support TFFI Callbacks. It will use the old implementation' ]
 ]
 
 { #category : 'initialization' }

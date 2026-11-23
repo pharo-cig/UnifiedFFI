@@ -138,6 +138,18 @@ TFUFFICallbackTest >> testCallbackInSingleFunctionUsingSubclassOfFFICallback [
 ]
 
 { #category : 'tests' }
+TFUFFICallbackTest >> testCallbackRunnerComesFromItsLibrary [
+
+	| callback expectedRunner |
+	expectedRunner := self ffiLibrary uniqueInstance runner forCallback.
+	callback := self
+		newCallbackWithSignature: #(int (int a))
+		block: [ :a | a + 1 ].
+
+	self assert: callback backendCallback runner == expectedRunner
+]
+
+{ #category : 'tests' }
 TFUFFICallbackTest >> testCallbackWithErrorHanlded [
 
 	| callback fun definition runner |
