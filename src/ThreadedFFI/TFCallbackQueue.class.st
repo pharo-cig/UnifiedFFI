@@ -113,12 +113,12 @@ TFCallbackQueue >> forkCallbackProcess [
 
 	callbackProcess := [
 		[ true ] whileTrue: [
-			"Use a timer-based drain. The native callback signal can be lost while
-			 a direct GIL callback owns the interpreter, so do not depend on it.
-			 Drain only the queued channel: the thread-local direct callback stack
-			 belongs to the GIL callback reader and must not be stolen here."
-			(Delay forMilliseconds: 10) wait.
-			[self executeCallback: self nextPendingQueuedCallback]
+			"Block on the native callback signal. The queue is the queued channel;
+			 direct callbacks are consumed by the registered GIL direct reader.
+			 The startUp reset, queued-only read and installed GIL runner keep this
+			 signal reliable without a polling fallback."
+			semaphore wait.
+			[ self executeCallback: self nextPendingQueuedCallback ]
 				on: Exception 
 				fork:  [:ex | ex pass ] ] ]
 		forkAt: Processor highIOPriority
