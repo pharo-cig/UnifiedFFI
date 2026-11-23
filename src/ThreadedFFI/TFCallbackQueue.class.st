@@ -114,9 +114,11 @@ TFCallbackQueue >> forkCallbackProcess [
 	callbackProcess := [
 		[ true ] whileTrue: [
 			"Use a timer-based drain. The native callback signal can be lost while
-			 a direct GIL callback owns the interpreter, so do not depend on it."
+			 a direct GIL callback owns the interpreter, so do not depend on it.
+			 Drain only the queued channel: the thread-local direct callback stack
+			 belongs to the GIL callback reader and must not be stolen here."
 			(Delay forMilliseconds: 10) wait.
-			[self executeCallback: self nextPendingCallback]
+			[self executeCallback: self nextPendingQueuedCallback]
 				on: Exception 
 				fork:  [:ex | ex pass ] ] ]
 		forkAt: Processor highIOPriority
@@ -173,6 +175,20 @@ TFCallbackQueue >> nextPendingCallback [
 	^ TFCallbackInvocation fromHandle: externalAddress
 ]
 
+{ #category : 'private' }
+TFCallbackQueue >> nextPendingQueuedCallback [
+	"Drain only the queued callback channel. The direct callback stack is
+	 thread-local to the GIL callback reader and must be consumed by its own
+	 callback process, never by the polling drain."
+
+	| externalAddress |
+
+	externalAddress := self primNextPendingQueuedCallback.
+	externalAddress ifNil: [ ^ nil ].
+
+	^ TFCallbackInvocation fromHandle: externalAddress
+]
+
 { #category : 'operations' }
 TFCallbackQueue >> pause [
 
@@ -184,6 +200,13 @@ TFCallbackQueue >> pause [
 { #category : 'private - primitives' }
 TFCallbackQueue >> primNextPendingCallback [
 	<primitive: 'primitiveReadNextCallback'>
+
+	^ self primitiveFailed
+]
+
+{ #category : 'private - primitives' }
+TFCallbackQueue >> primNextPendingQueuedCallback [
+	<primitive: 'primitiveReadNextQueuedCallback'>
 
 	^ self primitiveFailed
 ]
