@@ -114,9 +114,7 @@ TFCallbackQueue >> forkCallbackProcess [
 	callbackProcess := [
 		[ true ] whileTrue: [
 			"Block on the native callback signal. The queue is the queued channel;
-			 direct callbacks are consumed by the registered GIL direct reader.
-			 The startUp reset, queued-only read and installed GIL runner keep this
-			 signal reliable without a polling fallback."
+			 direct callbacks are consumed by the registered GIL direct reader."
 			semaphore wait.
 			[ self executeCallback: self nextPendingQueuedCallback ]
 				on: Exception 
