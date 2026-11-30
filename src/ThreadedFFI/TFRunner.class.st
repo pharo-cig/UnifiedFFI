@@ -124,8 +124,9 @@ TFRunner >> directCallbackProcess [
 				on: Exception
 				do: [ :ex | ex pass ] ] ] newProcess.
 	directCallbackProcess priority: Processor highIOPriority.
-	directCallbackProcess name: (self name ifNil: [ 'Noname' ]), ' Direct Callback'.
+	self setNameTo: directCallbackProcess.
 	directCallbackProcess resume.
+	
 	^ directCallbackProcess
 ]
 
@@ -262,6 +263,7 @@ TFRunner >> name [
 TFRunner >> name: aName [
 
 	name := aName.
+	directCallbackProcess ifNotNil: [ :aProcess | self setNameTo: aProcess ].	
 	self isNull ifFalse: [ self applyThreadName ]
 ]
 
@@ -405,6 +407,12 @@ TFRunner >> semaphorePool [
 TFRunner >> semaphorePoolSize [
 
 	^ 5
+]
+
+{ #category : 'private' }
+TFRunner >> setNameTo: aProcess [
+
+	aProcess name: (self name ifNil: [ self className, ' (Noname)' ]), ' Direct Callback'
 ]
 
 { #category : 'private' }

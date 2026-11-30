@@ -71,3 +71,9 @@ TFSameThreadRunner >> primitivePerformWorkerCall: aTFExternalFunction
 
 	^ self shouldNotImplement
 ]
+
+{ #category : 'private' }
+TFSameThreadRunner >> setNameTo: aProcess [
+
+	aProcess name: 'VM Thread Direct Callback'
+]
