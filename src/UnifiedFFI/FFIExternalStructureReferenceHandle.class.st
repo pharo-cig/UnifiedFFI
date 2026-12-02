@@ -135,6 +135,18 @@ FFIExternalStructureReferenceHandle >> isNull [
 ]
 
 { #category : 'accessing' }
+FFIExternalStructureReferenceHandle >> platformBitAt: byteOffset [
+
+	^ handle platformBitAt: startOffset + byteOffset
+]
+
+{ #category : 'accessing' }
+FFIExternalStructureReferenceHandle >> platformBitAt: byteOffset put: value [
+
+	^ handle platformBitAt: startOffset + byteOffset put: value
+]
+
+{ #category : 'accessing' }
 FFIExternalStructureReferenceHandle >> platformLongAt: byteOffset [
 	^ handle platformLongAt: startOffset + byteOffset
 ]
@@ -152,6 +164,18 @@ FFIExternalStructureReferenceHandle >> platformSizeTAt: byteOffset [
 { #category : 'accessing' }
 FFIExternalStructureReferenceHandle >> platformSizeTAt: byteOffset put: aValue [
 	^ handle platformSizeTAt: startOffset + byteOffset put: aValue
+]
+
+{ #category : 'accessing' }
+FFIExternalStructureReferenceHandle >> platformUnsignedBitAt: byteOffset [
+
+	^ handle platformUnsignedBitAt: startOffset + byteOffset
+]
+
+{ #category : 'accessing' }
+FFIExternalStructureReferenceHandle >> platformUnsignedBitAt: byteOffset put: value [
+
+	^ handle platformUnsignedBitAt: startOffset + byteOffset put: value
 ]
 
 { #category : 'accessing' }

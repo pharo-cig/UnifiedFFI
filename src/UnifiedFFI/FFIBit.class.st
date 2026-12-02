@@ -12,7 +12,8 @@ Class {
 
 { #category : 'accessing' }
 FFIBit class >> externalType [
-	^ FFIArchitecture forCurrentArchitecture externalLongType
+
+	^ FFIArchitecture forCurrentArchitecture externalBitType
 ]
 
 { #category : 'private' }
