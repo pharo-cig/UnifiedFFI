@@ -204,9 +204,15 @@ TFCallbackQueue >> primNextPendingCallback [
 
 { #category : 'private - primitives' }
 TFCallbackQueue >> primNextPendingQueuedCallback [
+	"Answer the next callback from the queued channel.
+
+	 The queued-channel primitive was introduced together with the GIL worker.
+	 VMs that predate it have a single callback channel, so fall back to the
+	 legacy primitive instead of failing the polling process."
+
 	<primitive: 'primitiveReadNextQueuedCallback'>
 
-	^ self primitiveFailed
+	^ self primNextPendingCallback
 ]
 
 { #category : 'primitives' }
