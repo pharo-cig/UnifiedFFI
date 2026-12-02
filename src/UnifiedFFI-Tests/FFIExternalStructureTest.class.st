@@ -140,6 +140,47 @@ FFIExternalStructureTest >> testNestedStructure [
 ]
 
 { #category : 'tests' }
+FFIExternalStructureTest >> testNestedStructureBitAccessors [
+
+	| innerName innerClass outerName outerClass outer |
+	innerName := ('FFITestBitInner_', UUID new asString36) asSymbol.
+	outerName := ('FFITestBitOuter_', UUID new asString36) asSymbol.
+	innerClass := FFIStructure classInstaller make: [ :builder |
+		builder
+			superclass: FFIStructure;
+			name: innerName;
+			package: self class package name;
+			tag: 'Test-Data' ].
+	outerClass := FFIStructure classInstaller make: [ :builder |
+		builder
+			superclass: FFIStructure;
+			name: outerName;
+			package: self class package name;
+			tag: 'Test-Data' ].
+	[
+		innerClass class
+			compile: 'fieldsDesc ^ #(FFIBit signedBit; FFIUBit unsignedBit)'
+			classified: #'field definition'.
+		innerClass rebuildFieldAccessors.
+		outerClass class
+			compile: ('fieldsDesc ^ #({1} inner)' format: { innerClass name })
+			classified: #'field definition'.
+		outerClass rebuildFieldAccessors.
+
+		outer := outerClass new.
+		outer inner signedBit: -12.
+		outer inner unsignedBit: 200.
+		self assert: outer inner signedBit equals: -12.
+		self assert: outer inner unsignedBit equals: 200.
+
+		self assert: FFIBit externalType equals: FFIArchitecture forCurrentArchitecture externalBitType.
+		self assert: FFIBit externalType byteSize equals: FFIBit externalTypeSize ]
+			ensure: [
+				outerClass removeFromSystem.
+				innerClass removeFromSystem ]
+]
+
+{ #category : 'tests' }
 FFIExternalStructureTest >> testNestedStructureWithArray [
 	| nestedStruct |
 
