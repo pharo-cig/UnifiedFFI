@@ -114,7 +114,7 @@ TFPool >> returnOne: anObject [
 		| index |
 		index := pointer - 1.
 		index > 0 ifFalse: [
-			'Returning an object but pool is full (dropping it)' crTrace.
+			"'Returning an object but pool is full (dropping it)' crTrace."
 			^ self ].
 		elements at: index put: anObject.
 		pointer := index ]
