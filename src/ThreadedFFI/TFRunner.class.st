@@ -339,9 +339,9 @@ TFRunner >> releaseForImageStartup [
 		[ semaphorePool release ] on: Error do: [ :e | "best effort" ].
 		semaphorePool := nil ].
 	callbackRunner := nil.
-	callbackInvocationStack := nil.
+	callbackInvocationStack :=  Stack new.
 	callbackReturnSemaphore := nil.
-	stackProtect := nil.
+	stackProtect := Semaphore forMutualExclusion.
 	handle beNull
 ]
 
