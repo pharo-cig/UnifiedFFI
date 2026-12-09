@@ -224,23 +224,17 @@ TFTGILWorker >> primitiveSetGILWorkerName: aString [
 
 { #category : 'private' }
 TFTGILWorker >> returnCallback: aCallbackInvocation [
-	"Native entry order, not green-process completion order, determines return."
+	"Finish bookkeeping before native return can invalidate the invocation."
 
+	| isDirect |
 	aCallbackInvocation isNull ifTrue: [ ^ self ].
+	isDirect := aCallbackInvocation isDirectTransport.
 	self withCallbackStackLockDo: [
-		self callbackInvocationStack
-			remove: aCallbackInvocation
-			ifAbsent: [ ^ self cannotReturnCallbackFromOldSession: aCallbackInvocation ] ].
-	[ aCallbackInvocation returnExecution ]
-		whileFalse: [ self waitForCallbackReturnOrderingOn: aCallbackInvocation ].
-	"On the direct GIL path primitiveCallbackReturn must not resume: it transfers
-	control back to the native callback trampoline. Reaching this point with a
-	direct invocation means the native continuation was stranded, which stalls
-	the GIL handback. Signal loudly instead of silently continuing into the
-	callback process loop."
-	aCallbackInvocation isDirectTransport ifTrue: [
-		self error: 'Direct GIL callback return unexpectedly resumed after primitiveCallbackReturn' ]
-
+			self callbackInvocationStack
+				remove: aCallbackInvocation
+				ifAbsent: [ ^ self cannotReturnCallbackFromOldSession: aCallbackInvocation ] ].
+	[ aCallbackInvocation returnExecution ] whileFalse: [ self waitForCallbackReturnOrderingOn: aCallbackInvocation ].
+	isDirect ifTrue: [ self error: 'Direct GIL callback return unexpectedly resumed after primitiveCallbackReturn' ]
 ]
 
 { #category : 'private' }

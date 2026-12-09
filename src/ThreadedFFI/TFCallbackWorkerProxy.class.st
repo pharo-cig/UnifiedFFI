@@ -42,6 +42,12 @@ TFCallbackWorkerProxy >> directCallbackProcess [
 	^ ownerRunner directCallbackProcess
 ]
 
+{ #category : 'accessing' }
+TFCallbackWorkerProxy >> effectiveCallbackRunnerFor: aDispatchRunner [
+
+	^ ownerRunner effectiveCallbackRunnerFor: aDispatchRunner
+]
+
 { #category : 'executing' }
 TFCallbackWorkerProxy >> executeCallback: aCallbackInvocation [
 

@@ -6,7 +6,8 @@ Class {
 	#name : 'TFCallbackInvocation',
 	#superclass : 'FFIExternalObject',
 	#instVars : [
-		'callback'
+		'callback',
+		'executionRunner'
 	],
 	#category : 'ThreadedFFI-Callbacks',
 	#package : 'ThreadedFFI',
@@ -19,6 +20,7 @@ TFCallbackInvocation >> arguments [
 
 	parameterTypes := self callback parameterTypes.
 	argumentsAddress := self argumentsAddress.
+	argumentsAddress isNull ifTrue: [ ^ #() ].
 
 	^ parameterTypes withIndexCollect: [ :type :idx |
 		type callbackReadValue: (argumentsAddress pointerAt: 1 + ((idx - 1) * Smalltalk wordSize)) ]
@@ -26,6 +28,7 @@ TFCallbackInvocation >> arguments [
 
 { #category : 'accessing' }
 TFCallbackInvocation >> argumentsAddress [
+	self isStale ifTrue: [ ^ ExternalAddress null ].
 
 	^ TFBasicType pointer
 		readValue: handle
@@ -58,25 +61,32 @@ TFCallbackInvocation >> cancelReturnWait: semaphoreIndex [
 
 { #category : 'operations' }
 TFCallbackInvocation >> execute [
+
 	| returnValue transformedArguments |
+	self isStale ifTrue: [ ^ self ].
 
-	transformedArguments := [ self arguments
-		with: callback parameterTypes
-		collect: [ :anArgument :aType | aType marshallFromPrimitive: anArgument ] ]
-	on: Exception
-	fork: [ :e | e debug ]
-	return: [ self arguments ].
+	transformedArguments := [
+	                        self arguments
+		                        with: callback parameterTypes
+		                        collect: [ :anArgument :aType | aType marshallFromPrimitive: anArgument ] ]
+		                        on: Exception
+		                        fork: [ :e | e debug ]
+		                        return: [ self arguments ].
 
-	[ returnValue := callback frontendCallback valueWithArguments: transformedArguments ]
-	ensure: [
-		returnValue := callback returnType marshallToPrimitive: (callback isSuccess
-			ifTrue: [ returnValue ]
-			ifFalse: [ callback frontendCallback returnOnError ]).
+	[ returnValue := callback frontendCallback valueWithArguments: transformedArguments ] ensure: [
+			returnValue := callback returnType marshallToPrimitive: (callback isSuccess
+					                ifTrue: [ returnValue ]
+					                ifFalse: [ callback frontendCallback returnOnError ]).
 
-		self isNull ifFalse: [
-			callback returnType isVoid
-				ifFalse: [ self writeReturnValue: returnValue ].
-			self runner returnCallback: self ] ]
+			self isNull ifFalse: [
+					callback returnType isVoid ifFalse: [ self writeReturnValue: returnValue ].
+					self executionRunner returnCallback: self ] ]
+]
+
+{ #category : 'accessing' }
+TFCallbackInvocation >> executionRunner [
+
+	^ executionRunner ifNil: [ self runner ]
 ]
 
 { #category : 'testing' }
@@ -91,6 +101,20 @@ TFCallbackInvocation >> isDirectTransport [
 
 	self primitiveFailed
 
+]
+
+{ #category : 'testing' }
+TFCallbackInvocation >> isStale [
+	"Answer true when the handle does not point to a live native invocation.
+	 An FFI external object restored from a previous image session keeps only
+	 a tagged value (for example 0x12) instead of a native pointer."
+
+	| address |
+
+	address := handle.
+	^ address isNil
+		or: [ address isNull
+		or: [ address asInteger < 16r10000 ] ]
 ]
 
 { #category : 'private' }
@@ -108,6 +132,13 @@ TFCallbackInvocation >> primCallbackReturn [
  	retry later"
 
 	^ self primitiveFailed
+]
+
+{ #category : 'private' }
+TFCallbackInvocation >> resolveExecutionRunnerFor: aDispatchRunner [
+	"Capture the bookkeeping owner once; native callback registration stays fixed."
+
+	^ executionRunner ifNil: [ executionRunner := self runner effectiveCallbackRunnerFor: aDispatchRunner ]
 ]
 
 { #category : 'operations' }

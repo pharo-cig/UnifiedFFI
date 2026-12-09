@@ -113,20 +113,18 @@ TFRunner >> deferDetachable: aBlock [
 
 { #category : 'accessing' }
 TFRunner >> directCallbackProcess [
+	"Drain callbacks after a queued native return resumes this reader."
 
 	(directCallbackProcess isNotNil and: [ directCallbackProcess isTerminated not ])
 		ifTrue: [ ^ directCallbackProcess ].
-
 	directCallbackProcess := [
 		[ true ] whileTrue: [
 			Processor activeProcess suspend.
-			[ self executePendingCallback ]
-				on: Exception
-				do: [ :ex | ex pass ] ] ] newProcess.
+			[ [ self executePendingCallback ] whileTrue ]
+				on: Exception do: [ :ex | ex pass ] ] ] newProcess.
 	directCallbackProcess priority: Processor highIOPriority.
 	self setNameTo: directCallbackProcess.
 	directCallbackProcess resume.
-	
 	^ directCallbackProcess
 ]
 
@@ -140,6 +138,12 @@ TFRunner >> doInitialize [
 	semaphorePool ifNotNil: [ semaphorePool release ].
 	semaphorePool := self newSemaphorePool.
 	self directCallbackProcess
+]
+
+{ #category : 'accessing' }
+TFRunner >> effectiveCallbackRunnerFor: aDispatchRunner [
+
+	^ self
 ]
 
 { #category : 'executing' }
@@ -163,14 +167,11 @@ TFRunner >> exceptionHandler: anExceptionHandler [
 
 { #category : 'executing' }
 TFRunner >> executeCallback: aCallbackInvocation [
-	"Entry point to execute a callback invocation.
-	Runs the callback in a separate green thread and stack it.
-	The stack gives information about the order in which callbacks should return.
-	If a callback does not return in the right order, an exception is thrown.
+	"Stack the invocation on its captured owner before applying its run strategy."
 
-	To guarantee the stack is not modified while this method runs, this method should be called from a high priority process.
-	  => no callbacks should finish while this method runs."
-
+	| executionRunner |
+	executionRunner := aCallbackInvocation resolveExecutionRunnerFor: self.
+	executionRunner == self ifFalse: [ ^ executionRunner executeCallback: aCallbackInvocation ].
 	self withCallbackStackLockDo: [ callbackInvocationStack push: aCallbackInvocation ].
 	aCallbackInvocation callback runStrategy executeCallback: aCallbackInvocation on: self
 ]
@@ -178,24 +179,27 @@ TFRunner >> executeCallback: aCallbackInvocation [
 { #category : 'executing' }
 TFRunner >> executeDirectCallback: aCallbackInvocation [
 
+	| executionRunner |
+	aCallbackInvocation isStale ifTrue: [ ^ self ].
 	[ self class callbacksPaused ] whileTrue: [ (Delay forMilliseconds: 10) wait ].
-
+	executionRunner := aCallbackInvocation resolveExecutionRunnerFor: self.
+	executionRunner == self ifFalse: [ ^ executionRunner executeDirectCallback: aCallbackInvocation ].
 	self withCallbackStackLockDo: [ callbackInvocationStack push: aCallbackInvocation ].
 	self handleExceptionDuring: [ aCallbackInvocation execute ]
 ]
 
 { #category : 'operations' }
 TFRunner >> executePendingCallback [
+	"Answer whether an invocation was consumed before the reader parks again."
+	| invocation |
 
-	| aCallbackInvocation |
-
-	aCallbackInvocation := self nextPendingCallback.
-	aCallbackInvocation ifNil: [ ^ self ].
-	aCallbackInvocation getHandle isNull ifTrue: [ ^ self ].
-
-	aCallbackInvocation callback: ((self lookupCallback: aCallbackInvocation callbackData)
+	invocation := self nextPendingCallback.
+	invocation ifNil: [ ^ false ].
+	invocation getHandle isNull ifTrue: [ ^ false ].
+	invocation callback: ((self lookupCallback: invocation callbackData)
 		ifNil: [ self error: 'Callback not found.' ]).
-	self executeDirectCallback: aCallbackInvocation
+	self executeDirectCallback: invocation.
+	^ true
 ]
 
 { #category : 'accessing' }

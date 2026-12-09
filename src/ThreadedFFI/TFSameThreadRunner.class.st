@@ -33,6 +33,15 @@ TFSameThreadRunner >> doInitialize [
 	self applyThreadName
 ]
 
+{ #category : 'accessing' }
+TFSameThreadRunner >> effectiveCallbackRunnerFor: aDispatchRunner [
+	"Use the GIL dispatcher for image-side bookkeeping, not native registration."
+
+	^ (aDispatchRunner isGILWorker and: [ aDispatchRunner isInGILWorkerContext ])
+		  ifTrue: [ aDispatchRunner ]
+		  ifFalse: [ self ]
+]
+
 { #category : 'initialization' }
 TFSameThreadRunner >> initialize [ 
 
@@ -72,8 +81,35 @@ TFSameThreadRunner >> primitivePerformWorkerCall: aTFExternalFunction
 	^ self shouldNotImplement
 ]
 
+{ #category : 'executing' }
+TFSameThreadRunner >> returnCallback: aCallbackInvocation [
+	"Complete image bookkeeping before the native same-thread exit."
+
+	aCallbackInvocation isNull ifTrue: [ ^ self ].
+	self withCallbackStackLockDo: [
+		self callbackInvocationStack
+			remove: aCallbackInvocation
+			ifAbsent: [ ^ self cannotReturnCallbackFromOldSession: aCallbackInvocation ] ].
+	[ aCallbackInvocation returnExecution ]
+		whileFalse: [ self waitForCallbackReturnOrderingOn: aCallbackInvocation ]
+]
+
 { #category : 'private' }
 TFSameThreadRunner >> setNameTo: aProcess [
 
 	aProcess name: 'VM Thread Direct Callback'
+]
+
+{ #category : 'private' }
+TFSameThreadRunner >> waitForCallbackReturnOrderingOn: aCallbackInvocation [
+	| semaphore semaphoreIndex |
+
+	semaphore := Semaphore new.
+	semaphoreIndex := Smalltalk registerExternalObject: semaphore.
+	[
+		(aCallbackInvocation prepareReturnWait: semaphoreIndex)
+			ifTrue: [ semaphore wait ]
+	] ensure: [
+		aCallbackInvocation cancelReturnWait: semaphoreIndex.
+		Smalltalk unregisterExternalObject: semaphore ]
 ]
